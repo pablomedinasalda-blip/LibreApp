@@ -1,0 +1,31 @@
+info:
+  name: 19 - Bloquear creacion de libro lector
+  type: http
+  seq: 18
+
+http:
+  method: POST
+  url: http://127.0.0.1:8000/api/v1/categories
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Categoria 403 Reader",
+        "slug": "categoria-403-reader",
+        "description": "Prueba de permisos para usuario lector"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

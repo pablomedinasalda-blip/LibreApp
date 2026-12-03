@@ -1,0 +1,37 @@
+info:
+  name: "\t11 - LibreApp Crear Libro"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: http://127.0.0.1:8000/api/v1/books
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{token}}
+  body:
+    type: json
+    data: |-
+      {
+        "category_id": 1,
+        "author_id": 1,
+        "title": "Prueba 403 Reader",
+        "isbn": "READER-403-2026-001",
+        "description": "Prueba de permisos",
+        "year": 2026,
+        "copies_total": 1,
+        "copies_available": 1,
+        "active": true
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
