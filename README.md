@@ -1,4 +1,4 @@
-#  LibreApp — Biblioteca Virtual
+# LibreApp — Biblioteca Virtual
 
 **Estudiante:** Juan Pablo Medina Saldarriaga
 
@@ -6,82 +6,92 @@
 
 **Aplicación en producción:** https://libreapp.website
 
+---
+
 ## 1. Descripción general
 
-LibreApp es una aplicación web desarrollada con Laravel que permite gestionar una biblioteca virtual.
+LibreApp es una aplicación web desarrollada con Laravel 12 para la gestión de una biblioteca virtual.
 
-Los usuarios pueden consultar el catálogo de libros, visualizar sus detalles y solicitar préstamos. Por su parte, los administradores pueden gestionar libros, autores, categorías y solicitudes de préstamo.
+Permite administrar libros, autores, categorías y préstamos. Los usuarios pueden consultar el catálogo, buscar libros y solicitar préstamos, mientras que los administradores pueden gestionar el inventario y controlar las solicitudes.
 
-La aplicación incorpora servicios externos para el envío de correos electrónicos, monitorización, almacenamiento de archivos y seguimiento de errores.
+El proyecto incorpora una API REST versionada, autenticación mediante Laravel Sanctum, autorización basada en roles y políticas, validación de datos, documentación OpenAPI e integración con servicios externos.
 
 ## 2. Tecnologías utilizadas
 
 - **PHP 8.2:** lenguaje de programación.
-- **Laravel 12:** framework de desarrollo backend.
-- **MySQL / TiDB:** sistema de gestión de base de datos compatible con MySQL.
-- **Blade:** motor de plantillas de Laravel.
-- **Tailwind CSS y CSS:** diseño y estilos de la interfaz.
+- **Laravel 12:** framework backend.
+- **MySQL / TiDB:** gestión de base de datos.
+- **Laravel Breeze:** autenticación de la aplicación web.
+- **Laravel Sanctum:** autenticación de la API mediante tokens.
+- **Blade:** motor de plantillas.
+- **Tailwind CSS y CSS:** estilos de la interfaz.
 - **HTML y JavaScript:** desarrollo frontend.
-- **Laravel Breeze:** autenticación de usuarios.
 - **Vite:** compilación de recursos frontend.
 - **Composer:** gestión de dependencias PHP.
 - **Node.js y npm:** gestión de dependencias JavaScript.
+- **Bruno:** pruebas y documentación de solicitudes HTTP.
+- **Scramble:** generación de documentación OpenAPI.
 - **Git y GitHub:** control de versiones.
 
-## 3. Funcionalidades
+## 3. Funcionalidades principales
 
-###  Usuarios
+### 3.1 Usuarios
 
 - Registro e inicio de sesión.
-- Consulta del catálogo público de libros.
-- Búsqueda de libros por título, ISBN o autor.
-- Visualización de detalles y disponibilidad.
+- Consulta del catálogo de libros.
+- Búsqueda por título, ISBN o autor.
+- Consulta de detalles y disponibilidad.
 - Solicitud de préstamos.
-- Consulta del historial y estado de los préstamos.
-- Recuperación de contraseñas mediante correo electrónico.
+- Consulta de los préstamos propios.
+- Gestión de la cuenta y recuperación de contraseña.
 
-###  Administradores
+### 3.2 Administradores
 
-- Gestión de libros (crear, consultar, actualizar y eliminar).
-- Gestión de autores.
-- Gestión de categorías.
-- Aprobación y rechazo de solicitudes.
-- Registro de devoluciones.
-- Panel de control con estadísticas de la biblioteca.
+- Crear, consultar, actualizar y eliminar libros.
+- Gestionar autores.
+- Gestionar categorías.
+- Aprobar o rechazar solicitudes de préstamo.
+- Registrar devoluciones.
+- Consultar información general de la biblioteca.
+- Administrar el inventario de ejemplares.
 
-###  Reglas de préstamos
+### 3.3 Reglas de préstamos
 
-- Cada usuario puede tener máximo tres préstamos activos.
-- La duración de un préstamo es de 15 días.
-- Al aprobar una solicitud, se descuenta una unidad del inventario disponible.
-- Al registrar una devolución, se actualiza nuevamente la disponibilidad.
-- No se pueden aprobar préstamos cuando no hay ejemplares disponibles.
+- Cada usuario puede tener máximo tres préstamos activos o vencidos.
+- Las solicitudes tienen un plazo inicial de 15 días.
+- Los préstamos comienzan en estado `pending`.
+- Al aprobar una solicitud, el préstamo pasa a `active` y se descuenta un ejemplar disponible.
+- Al registrar una devolución, el préstamo pasa a `returned` y se incrementa la disponibilidad.
+- No se pueden aprobar solicitudes si el libro está inactivo o no tiene ejemplares disponibles.
+- Solo se pueden actualizar préstamos pendientes.
+- Solo se pueden eliminar préstamos pendientes o rechazados.
+- Las operaciones críticas utilizan transacciones y bloqueos para proteger la integridad del inventario.
 
 ## 4. Base de datos
 
-El proyecto utiliza una base de datos compatible con MySQL. En producción se utiliza TiDB.
+En producción se utiliza TiDB, compatible con MySQL.
 
 Las principales tablas son:
 
-- `users`: usuarios y roles.
-- `categories`: categorías de libros.
-- `authors`: autores.
-- `books`: información e inventario de libros.
-- `loans`: solicitudes y registros de préstamos.
-
-También se utilizan tablas auxiliares generadas por Laravel para autenticación, sesiones, caché y otras tareas del framework.
+| Tabla | Descripción |
+|---|---|
+| `users` | Usuarios y roles |
+| `authors` | Información de autores |
+| `categories` | Categorías de libros |
+| `books` | Información e inventario de libros |
+| `loans` | Solicitudes y registros de préstamos |
 
 ### Relaciones principales
 
 - Un autor puede tener muchos libros.
 - Una categoría puede tener muchos libros.
-- Cada libro pertenece a un autor y a una categoría.
+- Cada libro pertenece a un autor y una categoría.
 - Un usuario puede tener múltiples préstamos.
-- Un libro puede estar asociado a múltiples registros de préstamos.
+- Un libro puede estar asociado a múltiples préstamos.
 
 ## 5. Instalación y ejecución local
 
-### Requisitos previos
+### 5.1 Requisitos previos
 
 - PHP 8.2 o superior.
 - Composer.
@@ -89,36 +99,36 @@ También se utilizan tablas auxiliares generadas por Laravel para autenticación
 - MySQL o una base de datos compatible.
 - Git.
 
-### 5.1 Clonar el repositorio
+### 5.2 Clonar el repositorio
 
 ```bash
 git clone https://github.com/pablomedinasalda-blip/LibreApp.git
 cd LibreApp
 ```
 
-### 5.2 Instalar dependencias de PHP
+### 5.3 Instalar dependencias
 
 ```bash
 composer install
-```
-
-### 5.3 Instalar dependencias de JavaScript
-
-```bash
 npm install
 ```
 
-### 5.4 Configurar el archivo de entorno
+### 5.4 Configurar el entorno
 
-Crear el archivo `.env` a partir del ejemplo:
+Crear el archivo `.env`:
 
 ```bash
 copy .env.example .env
 ```
 
-Configurar las credenciales de la base de datos en `.env`:
+Configurar los datos de conexión:
 
 ```env
+APP_NAME=LibreApp
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
@@ -127,212 +137,581 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-Ajustar estos valores según la configuración de la base de datos utilizada.
+Los valores deben ajustarse a la configuración local.
 
-### 5.5 Generar la clave de la aplicación
+### 5.5 Generar la clave de aplicación
 
 ```bash
 php artisan key:generate
 ```
 
-### 5.6 Ejecutar las migraciones
+### 5.6 Ejecutar migraciones
 
-Crear primero la base de datos `libreapp` y ejecutar:
+Crear previamente la base de datos y ejecutar:
 
 ```bash
 php artisan migrate
 ```
 
-### 5.7 Compilar los recursos
+### 5.7 Compilar recursos frontend
 
 ```bash
 npm run build
 ```
 
-### 5.8 Iniciar el servidor
+### 5.8 Iniciar la aplicación
 
 ```bash
 php artisan serve
 ```
 
-Para trabajar con Vite durante el desarrollo, ejecutar en otra terminal:
+Para desarrollo frontend, ejecutar en otra terminal:
 
 ```bash
 npm run dev
 ```
 
-Abrir en el navegador:
+Abrir:
 
 http://127.0.0.1:8000
 
-## 6. Variables de entorno
+## 6. API REST
 
-La aplicación utiliza variables de entorno para configurar los servicios y las conexiones externas.
+LibreApp cuenta con una API REST organizada bajo el prefijo de versión `/api/v1`.
 
-**Importante:** las claves, contraseñas, tokens y credenciales reales no deben publicarse en GitHub.
+### 6.1 Direcciones base
 
-### 6.1 Configuración general
+**Producción:**
 
-```env
-APP_NAME=LibreApp
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://127.0.0.1:8000
+```text
+https://libreapp.website/api/v1
 ```
 
-### 6.2 Base de datos
+**Desarrollo local:**
 
-```env
-DB_CONNECTION=mysql
-DB_HOST=
-DB_PORT=
-DB_DATABASE=
-DB_USERNAME=
-DB_PASSWORD=
+```text
+http://127.0.0.1:8000/api/v1
 ```
 
-### 6.3 Resend
+Las respuestas utilizan JSON.
+
+### 6.2 Autenticación con Laravel Sanctum
+
+La API utiliza tokens Bearer para proteger las rutas privadas.
+
+Flujo de autenticación:
+
+1. Enviar las credenciales mediante `POST /login`.
+2. Recibir el token de acceso.
+3. Enviar el token en las solicitudes protegidas.
+4. Consultar los datos del usuario autenticado mediante `GET /me`.
+5. Cerrar sesión mediante `POST /logout`.
+
+Encabezado de autenticación:
+
+```http
+Authorization: Bearer <TOKEN>
+Accept: application/json
+```
+
+La duración configurada para los tokens es de 10.080 minutos, equivalentes a siete días.
+
+La aplicación también programa la limpieza de tokens vencidos mediante:
+
+```bash
+php artisan sanctum:prune-expired --hours=24
+```
+
+### 6.3 Endpoints de autenticación
+
+| Método | Endpoint | Descripción | Acceso |
+|---|---|---|---|
+| POST | `/login` | Iniciar sesión y obtener token | Público |
+| POST | `/logout` | Cerrar sesión e invalidar el token actual | Autenticado |
+| GET | `/me` | Consultar usuario autenticado | Autenticado |
+
+El inicio de sesión tiene un límite de cinco solicitudes por minuto.
+
+### 6.4 Endpoints de libros
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/books` | Listar libros |
+| POST | `/books` | Crear libro |
+| GET | `/books/{book}` | Consultar un libro |
+| PUT/PATCH | `/books/{book}` | Actualizar libro |
+| DELETE | `/books/{book}` | Eliminar libro |
+
+**Parámetros de consulta de libros:**
+
+| Parámetro | Descripción |
+|---|---|
+| `search` | Buscar por título, ISBN o autor |
+| `category_id` | Filtrar por categoría |
+| `author_id` | Filtrar por autor |
+| `active` | Filtrar por estado activo o inactivo; solo administrador |
+| `available` | Mostrar libros con ejemplares disponibles cuando sea `true` |
+| `per_page` | Cantidad de registros por página |
+
+La paginación utiliza 15 registros por defecto, con mínimo de 1 y máximo de 100.
+
+Los lectores solamente pueden consultar libros activos. Las operaciones de creación, actualización y eliminación están reservadas al administrador.
+
+### 6.5 Endpoints de categorías
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/categories` | Listar categorías |
+| POST | `/categories` | Crear categoría |
+| GET | `/categories/{category}` | Consultar categoría |
+| PUT/PATCH | `/categories/{category}` | Actualizar categoría |
+| DELETE | `/categories/{category}` | Eliminar categoría |
+
+**Parámetros de consulta:**
+
+| Parámetro | Descripción |
+|---|---|
+| `search` | Buscar por nombre o slug |
+| `per_page` | Cantidad de registros por página |
+
+La respuesta incluye el conteo de libros asociados a cada categoría.
+
+Las operaciones de escritura están reservadas al administrador. No se permite eliminar categorías que tengan libros asociados.
+
+### 6.6 Endpoints de préstamos
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/loans` | Listar préstamos |
+| POST | `/loans` | Crear solicitud |
+| GET | `/loans/{loan}` | Consultar préstamo |
+| PUT/PATCH | `/loans/{loan}` | Actualizar solicitud pendiente |
+| DELETE | `/loans/{loan}` | Eliminar solicitud pendiente o rechazada |
+| POST | `/loans/{loan}/approve` | Aprobar solicitud |
+| POST | `/loans/{loan}/reject` | Rechazar solicitud |
+| POST | `/loans/{loan}/return` | Registrar devolución |
+
+**Parámetros de consulta:**
+
+| Parámetro | Descripción |
+|---|---|
+| `user_id` | Filtrar por usuario; solo administrador |
+| `book_id` | Filtrar por libro |
+| `status` | Filtrar por estado |
+| `per_page` | Cantidad de registros por página |
+
+Estados permitidos:
+
+- `pending`
+- `active`
+- `overdue`
+- `returned`
+- `rejected`
+
+Los lectores solamente pueden consultar y gestionar sus propios préstamos, según las reglas de autorización. El administrador puede consultar los préstamos de todos los usuarios y ejecutar las operaciones administrativas.
+
+### 6.7 Resumen de la biblioteca
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| GET | `/resumen` | Consultar estadísticas generales |
+
+Incluye:
+
+- Cantidad total de libros.
+- Libros activos e inactivos.
+- Ejemplares disponibles y totales.
+- Cantidad de categorías.
+- Préstamos agrupados por estado.
+- Cantidad total de usuarios y administradores.
+
+### 6.8 API pública de departamentos
+
+| Método | Endpoint | Acceso |
+|---|---|---|
+| GET | `/departamentos` | Público |
+
+Este endpoint consume la API externa de API Colombia y devuelve información de los departamentos colombianos.
+
+La respuesta incluye:
+
+- Identificador.
+- Nombre.
+- Descripción.
+- Capital.
+- Municipios.
+- Población.
+- Superficie.
+
+La respuesta también informa el origen de los datos y el total de departamentos recuperados.
+
+## 7. Integración con APIs públicas
+
+### 7.1 API Colombia
+
+**URL externa:**
+
+```text
+https://api-colombia.com/api/v1/Department
+```
+
+**Método:** GET.
+
+La integración está implementada en:
+
+```text
+app/Services/ApiColombiaService.php
+```
+
+Características:
+
+- Consumo mediante el cliente HTTP de Laravel.
+- Solicitud con formato JSON.
+- Tiempo de espera de 10 segundos.
+- Tres intentos de solicitud con intervalo de 300 milisegundos.
+- Validación de la estructura de la respuesta.
+- Almacenamiento en caché durante 24 horas.
+- Transformación de los datos recibidos.
+- Manejo controlado de errores.
+
+Cuando el servicio externo no está disponible, Laravel registra el error y responde con HTTP `503`.
+
+### 7.2 Open-Meteo
+
+También se exploró y probó la API pública Open-Meteo mediante solicitudes guardadas en Bruno.
+
+La colección de solicitudes se encuentra en:
+
+```text
+apis-publicas/
+```
+
+Open-Meteo se utilizó como API pública adicional para explorar solicitudes HTTP, parámetros y respuestas JSON.
+
+La integración implementada dentro de Laravel corresponde a API Colombia.
+
+## 8. Validaciones y manejo de respuestas
+
+La API utiliza Laravel Form Requests para validar los datos recibidos.
+
+Clases implementadas:
+
+- `StoreBookRequest`
+- `UpdateBookRequest`
+- `StoreCategoryRequest`
+- `UpdateCategoryRequest`
+- `StoreLoanRequest`
+- `UpdateLoanRequest`
+
+Entre las validaciones se encuentran:
+
+- Campos obligatorios y opcionales.
+- Tipos de datos.
+- Longitud máxima de campos.
+- Existencia de categorías, autores, libros y otros registros relacionados.
+- Unicidad de ISBN y slug.
+- Cantidades de ejemplares.
+- Formatos y tamaño de imágenes.
+- Estados permitidos de los préstamos.
+
+### Códigos HTTP utilizados
+
+| Código | Significado |
+|---|---|
+| 200 | Solicitud procesada correctamente |
+| 201 | Recurso creado |
+| 401 | Usuario no autenticado |
+| 403 | Operación no autorizada |
+| 404 | Recurso no encontrado |
+| 409 | Conflicto con el estado o las relaciones del recurso |
+| 422 | Error de validación |
+| 429 | Límite de solicitudes excedido |
+| 503 | Servicio externo no disponible |
+
+## 9. Seguridad y autorización
+
+La aplicación utiliza autenticación y autorización mediante mecanismos de Laravel.
+
+### Roles
+
+- `admin`: administrador.
+- `reader`: lector.
+
+### Políticas de autorización
+
+Se implementaron las siguientes políticas:
+
+- `BookPolicy`
+- `CategoryPolicy`
+- `LoanPolicy`
+
+Las políticas controlan las operaciones según el rol y la propiedad de los recursos.
+
+Reglas principales:
+
+- Solo el administrador puede crear, actualizar y eliminar libros.
+- Solo el administrador puede crear, actualizar y eliminar categorías.
+- Los lectores consultan libros activos.
+- Los lectores solo pueden consultar y gestionar sus propios préstamos.
+- Solo el administrador puede aprobar o rechazar préstamos y registrar devoluciones.
+
+Otras medidas:
+
+- Autenticación mediante Sanctum.
+- Protección de rutas privadas con `auth:sanctum`.
+- Validación mediante Form Requests.
+- Limitación de solicitudes al inicio de sesión.
+- Protección CSRF en la aplicación web.
+- Uso de variables de entorno para credenciales.
+- Configuración de producción con `APP_DEBUG=false` y HTTPS.
+
+## 10. Documentación de la API con Scramble
+
+El proyecto utiliza Scramble para generar documentación OpenAPI a partir de las rutas y estructuras de Laravel.
+
+Rutas disponibles:
+
+**Documentación interactiva:**
+
+```text
+https://libreapp.website/docs/api
+```
+
+**Documento OpenAPI JSON:**
+
+```text
+https://libreapp.website/docs/api.json
+```
+
+En producción, el acceso a la documentación está protegido mediante la autorización `viewApiDocs` para administradores.
+
+## 11. Colección de pruebas Bruno
+
+El proyecto incluye solicitudes HTTP organizadas en:
+
+```text
+apis-publicas/
+```
+
+La colección permite probar los endpoints de LibreApp y las APIs públicas exploradas.
+
+Se incluyen entornos:
+
+```text
+apis-publicas/environments/local.yml
+apis-publicas/environments/production.yml
+```
+
+**Entorno local:**
+
+```text
+http://127.0.0.1:8000
+```
+
+**Entorno de producción:**
+
+```text
+https://libreapp.website
+```
+
+El token se configura como variable secreta `token` en el entorno correspondiente.
+
+Las solicitudes autenticadas utilizan:
+
+```http
+Authorization: Bearer {{token}}
+```
+
+No se deben guardar tokens reales, contraseñas ni claves privadas en la colección ni en el repositorio.
+
+## 12. Integraciones con servicios externos
+
+### 12.1 Resend — Servicio de correo electrónico
+
+Se integró Resend como servicio de envío de correos electrónicos.
+
+Configuración principal:
 
 ```env
 MAIL_MAILER=resend
+RESEND_API_KEY=
 MAIL_FROM_ADDRESS=
 MAIL_FROM_NAME="${APP_NAME}"
-RESEND_KEY=
 ```
 
-### 6.4 Backblaze B2
+Dominio configurado y verificado:
+
+```text
+libreapp.website
+```
+
+Se comprobó el envío de un correo de prueba desde el entorno local y su recepción correcta.
+
+La configuración de producción utiliza las variables de entorno correspondientes en Render.
+
+### 12.2 Better Stack — Registro y seguimiento de logs
+
+Better Stack se integró para recibir registros de la aplicación.
+
+Configuración mediante variables de entorno:
 
 ```env
-FILESYSTEM_DISK=local
+LOG_LEVEL=warning
+LOG_STACK=single,betterstack,sentry
+BETTER_STACK_SOURCE_TOKEN=
+BETTER_STACK_SOURCE_ENDPOINT=
+```
+
+La integración permite centralizar registros de Laravel y consultar eventos generados por la aplicación.
+
+Se verificó la recepción de registros de producción en Better Stack.
+
+### 12.3 Backblaze B2 — Almacenamiento de archivos
+
+Se integró Backblaze B2 mediante su compatibilidad con Amazon S3.
+
+**Bucket configurado:**
+
+```text
+libreapp-archivos
+```
+
+**Región:**
+
+```text
+us-east-005
+```
+
+**Endpoint:**
+
+```text
+https://s3.us-east-005.backblazeb2.com
+```
+
+Variables principales:
+
+```env
 AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 AWS_DEFAULT_REGION=us-east-005
 AWS_BUCKET=libreapp-archivos
 AWS_ENDPOINT=https://s3.us-east-005.backblazeb2.com
-AWS_USE_PATH_STYLE_ENDPOINT=false
+AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
-### 6.5 Sentry
+La aplicación utiliza el disco S3 de Laravel para almacenar portadas de libros en la carpeta `portadas/`.
+
+El controlador de libros permite:
+
+- Cargar portadas al crear libros.
+- Reemplazar portadas al actualizar libros.
+- Eliminar las portadas anteriores cuando corresponde.
+- Eliminar archivos asociados cuando se elimina un libro.
+
+Se realizó una prueba local de conexión mediante carga, verificación y eliminación de un archivo temporal.
+
+### 12.4 Sentry — Seguimiento de errores
+
+Sentry se integró para capturar y analizar excepciones de la aplicación.
+
+Variable principal:
 
 ```env
 SENTRY_LARAVEL_DSN=
 ```
 
-Las variables de entorno se configuran localmente en `.env` y en producción mediante el panel de configuración del servicio de alojamiento.
+La integración permite reportar excepciones y apoyar el diagnóstico de fallos.
 
-## 7. Integraciones con servicios externos
+Se verificó la recepción de un evento de prueba desde el entorno local. La configuración de producción se encuentra establecida mediante las variables de entorno de Render.
 
-### 7.1 Resend — Servicio de correo electrónico
-
-Se integró Resend para gestionar el envío de correos electrónicos desde LibreApp.
-
-Funciones principales:
-
-- Envío de correos electrónicos.
-- Recuperación de contraseñas.
-- Configuración del remitente.
-- Verificación del dominio de envío.
-
-Dominio configurado: `libreapp.website`.
-
-### 7.2 Better Stack — Monitorización
-
-Se integró Better Stack para supervisar la disponibilidad de la aplicación.
-
-Funciones principales:
-
-- Monitorización periódica de la URL pública.
-- Comprobación de disponibilidad.
-- Detección de interrupciones.
-- Notificaciones por correo electrónico ante incidentes.
-
-URL supervisada: https://libreapp.website
-
-### 7.3 Backblaze B2 — Almacenamiento externo
-
-Se integró Backblaze B2 mediante su API compatible con el protocolo Amazon S3.
-
-**Bucket configurado:** `libreapp-archivos`.
-
-Funciones principales:
-
-- Carga de portadas desde los formularios de libros.
-- Almacenamiento externo de imágenes.
-- Recuperación de archivos mediante enlaces temporales.
-- Actualización de portadas.
-- Eliminación de archivos asociados a libros eliminados.
-
-La integración utiliza el sistema de archivos de Laravel y el adaptador Flysystem S3.
-
-Las portadas se almacenan en Backblaze B2 y no dependen exclusivamente del almacenamiento local del servidor de producción.
-
-### 7.4 Sentry — Seguimiento de errores
-
-Se integró Sentry para supervisar y registrar errores de la aplicación.
-
-Funciones principales:
-
-- Captura de excepciones.
-- Registro de errores.
-- Seguimiento de incidentes.
-- Diagnóstico de problemas en producción.
-
-La integración facilita la identificación y el análisis de errores que puedan afectar el funcionamiento de LibreApp.
-
-## 8. Seguridad y privacidad
-
-La aplicación utiliza Laravel Breeze para gestionar la autenticación.
-
-Entre las funcionalidades de seguridad se encuentran:
-
-- Registro e inicio de sesión.
-- Protección de rutas privadas mediante autenticación.
-- Control de acceso según roles de usuario.
-- Protección de formularios mediante tokens CSRF.
-- Validación de datos recibidos.
-- Recuperación de contraseñas.
-- Protección de credenciales mediante variables de entorno.
-
-Las operaciones administrativas están protegidas mediante middleware de roles.
-
-La gestión de la privacidad y la eliminación de cuentas debe corresponder a las funcionalidades efectivamente implementadas en la aplicación.
-
-## 9. Aplicación en producción
+## 13. Despliegue en producción
 
 La aplicación se encuentra desplegada en Render.
 
-**URL pública:** https://libreapp.website
+**Aplicación:**
 
-**Repositorio:** https://github.com/pablomedinasalda-blip/LibreApp
+https://libreapp.website
 
-La aplicación utiliza variables de entorno para conectar la base de datos y los servicios externos.
+**Repositorio:**
 
-## 10. Evidencias de funcionamiento
+https://github.com/pablomedinasalda-blip/LibreApp
 
-Se incorporarán capturas de pantalla para demostrar el funcionamiento de la aplicación y las integraciones realizadas.
+**Dominio:** `libreapp.website`
 
-Evidencias recomendadas:
+**Base de datos:** TiDB.
+
+La configuración de producción utiliza variables de entorno para las credenciales de base de datos, servicios externos y parámetros de Laravel.
+
+Medidas de producción:
+
+- HTTPS habilitado.
+- `APP_ENV=production`.
+- `APP_DEBUG=false`.
+- Credenciales almacenadas en Render.
+- Conexión con la base de datos de producción.
+- Integración de registros con Better Stack.
+- Configuración de Sentry y Resend.
+
+## 14. Pruebas realizadas
+
+Se ejecutó la suite automatizada de Laravel:
+
+```bash
+php artisan test
+```
+
+**Resultado registrado: 43 pruebas aprobadas.**
+
+También se realizaron verificaciones de:
+
+- Conexión a MySQL.
+- Autenticación mediante Sanctum.
+- Acceso permitido y denegado según roles.
+- Validaciones de solicitudes.
+- Respuestas HTTP de error.
+- Limitación de solicitudes.
+- Consulta de departamentos desde API Colombia.
+- Funcionamiento de la documentación Scramble.
+- Recepción de registros en Better Stack.
+- Envío de correo de prueba con Resend.
+- Conexión local con Backblaze B2.
+- Recepción de evento de prueba en Sentry desde el entorno local.
+
+## 15. Evidencias del proyecto
+
+Se recomienda incorporar capturas de pantalla de:
 
 1. Página principal de LibreApp.
-2. Catálogo público de libros.
-3. Detalles de un libro.
+2. Catálogo de libros.
+3. Detalle de un libro.
 4. Panel administrativo.
 5. Gestión de libros.
 6. Gestión de autores y categorías.
-7. Solicitudes y administración de préstamos.
-8. Recuperación de contraseñas mediante Resend.
-9. Dominio verificado en Resend.
-10. Monitor de disponibilidad en Better Stack.
-11. Bucket y archivos almacenados en Backblaze B2.
-12. Panel de eventos y errores de Sentry.
-13. Aplicación desplegada en producción.
+7. Administración de préstamos.
+8. Pruebas de autenticación en Bruno.
+9. Respuesta del endpoint de departamentos.
+10. Documentación Scramble.
+11. Dominio verificado en Resend.
+12. Correo de prueba recibido.
+13. Registros de producción en Better Stack.
+14. Bucket de Backblaze B2.
+15. Evento de prueba en Sentry.
+16. Aplicación desplegada en Render.
 
-## 11. Autor
+## 16. Autor
 
 **Juan Pablo Medina Saldarriaga**
 
-Proyecto académico: **LibreApp — Biblioteca Virtual**.
+Proyecto académico:
 
-## 12. Licencia
+**LibreApp — Biblioteca Virtual**
 
-Este proyecto utiliza Laravel, un framework de código abierto distribuido bajo licencia MIT. La licencia y las condiciones de uso del proyecto LibreApp deberán definirse según las necesidades de su autor.
+Repositorio:
+
+https://github.com/pablomedinasalda-blip/LibreApp
+
+## 17. Licencia
+
+Este proyecto utiliza Laravel, un framework de código abierto distribuido bajo licencia MIT.
+
+La licencia y las condiciones de uso del proyecto LibreApp deberán definirse según las decisiones de su autor.
