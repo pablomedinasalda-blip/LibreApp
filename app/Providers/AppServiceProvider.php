@@ -3,7 +3,8 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\URL; // Asegurar esta importación
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Gate;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,9 +21,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Forzar HTTPS en producción (Render)
-        if ($this->app->environment('production') || config('app.env') === 'production') {
+        // Forzar HTTPS en producción.
+        if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        // Permitir consultar Scramble únicamente a los administradores.
+        Gate::define('viewApiDocs', function ($user = null) {
+            return $user !== null && $user->role === 'admin';
+        });
     }
 }
