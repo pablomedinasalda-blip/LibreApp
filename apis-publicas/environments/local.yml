@@ -1,0 +1,7 @@
+name: local
+variables:
+  - name: baseURL
+    value: http://127.0.0.1:8000
+  - secret: true
+    name: token
+    description: ""

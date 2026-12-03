@@ -1,0 +1,21 @@
+info:
+  name: "\t16 - LibreApp Rechazar Prestamo"
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: http://127.0.0.1:8000/api/v1/loans/3/reject
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Authorization
+      value: "\t\tBearer {{token}}"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

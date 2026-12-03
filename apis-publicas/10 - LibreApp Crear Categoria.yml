@@ -1,0 +1,31 @@
+info:
+  name: 10 - LibreApp Crear Categoria
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: http://127.0.0.1:8000/api/v1/categories
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: "\tBearer {{token}}"
+  body:
+    type: json
+    data: |-
+      {
+          "name": "Categoria Bruno",
+          "slug": "categoria-bruno",
+          "description": "Categoria creada desde Bruno para probar la API REST"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
