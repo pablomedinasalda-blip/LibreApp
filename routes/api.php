@@ -15,14 +15,15 @@ Route::prefix('v1')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:5,1');
 
+    // CONSULTA PUBLICA DE DEPARTAMENTOS
+    Route::get('/departamentos', [DepartmentController::class, 'index']);
+
     // RUTAS PROTEGIDAS CON SANCTUM
     Route::middleware('auth:sanctum')->group(function () {
 
         // SESION Y PERFIL
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
-
-	Route::get('/departamentos', [DepartmentController::class, 'index']);
 
         // RESUMEN ESTADISTICO
         Route::get('/resumen', SummaryController::class);
@@ -40,7 +41,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/loans/{loan}/approve', [LoanController::class, 'approve']);
         Route::post('/loans/{loan}/reject', [LoanController::class, 'reject']);
         Route::post('/loans/{loan}/return', [LoanController::class, 'returnBook']);
-
     });
 
 });

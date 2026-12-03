@@ -1,25 +1,19 @@
-*.log
-.DS_Store
-.env
-.env.backup
-.env.docker
-.env.production
-.phpactor.json
-.phpunit.result.cache
-/.fleet
-/.idea
-/.nova
-/.phpunit.cache
-/.vscode
-/.zed
-/auth.json
 /node_modules
 /public/build
 /public/hot
 /public/storage
 /storage/*.key
-/storage/pail
 /vendor
+.env
+.env.backup
+.env.production
+.phpunit.result.cache
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Archivos locales de pruebas y respaldos
+backups/
+curl
+apis-publicas/11 - LibreApp Crear Libro.yml
+apis-publicas/19 - Bloquear creacion de libro lector.yml
