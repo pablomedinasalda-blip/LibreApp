@@ -110,3 +110,32 @@ test('el administrador abre, edita y actualiza una categoría y un autor existen
 test('el lector no accede a la gestión de categorías ni de autores', function (string $uri) {
     $this->actingAs(User::factory()->create(['role' => 'reader']))->get($uri)->assertForbidden();
 })->with(['/categorias', '/categorias/create', '/autores']);
+
+test('la web no elimina una categoría, un autor o un libro con registros asociados y lo informa', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $category = App\Models\Category::create(['name' => 'Ensayo', 'slug' => 'ensayo']);
+    $author = App\Models\Author::create(['name' => 'Estanislao Zuleta']);
+    $book = App\Models\Book::create([
+        'category_id' => $category->id, 'author_id' => $author->id, 'title' => 'Elogio de la dificultad',
+        'isbn' => '978-958-0000-01', 'copies_total' => 1, 'copies_available' => 1, 'active' => true,
+    ]);
+    App\Models\Loan::create([
+        'user_id' => User::factory()->create(['role' => 'reader'])->id, 'book_id' => $book->id,
+        'status' => 'pending', 'loan_date' => now()->toDateString(), 'due_date' => now()->addDays(15)->toDateString(),
+    ]);
+
+    $cases = [
+        ["/categorias/{$category->id}", '/categorias', 'No se puede eliminar esta categoría porque tiene libros asociados.'],
+        ["/autores/{$author->id}", '/autores', 'No se puede eliminar este autor porque tiene libros asociados.'],
+        ["/libros/{$book->id}", '/libros', 'No se puede eliminar este libro porque tiene préstamos asociados.'],
+    ];
+
+    foreach ($cases as [$uri, $index, $message]) {
+        $this->actingAs($admin)->delete($uri)->assertRedirect($index);
+        $this->actingAs($admin)->get($index)->assertOk()->assertSee($message);
+    }
+
+    expect($category->fresh())->not->toBeNull()
+        ->and($author->fresh())->not->toBeNull()
+        ->and($book->fresh())->not->toBeNull();
+});

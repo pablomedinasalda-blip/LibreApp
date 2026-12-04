@@ -44,6 +44,12 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; padding: 14px 16px; border-radius: 10px; margin-bottom: 20px; font-size: 14px;">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px;">
 
                 <table style="width: 100%; border-collapse: collapse; min-width: 750px;">
