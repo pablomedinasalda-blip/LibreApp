@@ -91,10 +91,12 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::resource('categorias', CategoryController::class)
-        ->names('categories');
+        ->names('categories')
+        ->parameters(['categorias' => 'category']);
 
     Route::resource('autores', AuthorController::class)
-        ->names('authors');
+        ->names('authors')
+        ->parameters(['autores' => 'author']);
 
     Route::resource('libros', BookController::class)
         ->parameters(['libros' => 'book'])
