@@ -75,7 +75,7 @@
                         <thead>
                         <tr style="background: #172b4d; color: #ffffff;">
 
-                            <th style="padding: 16px 12px; text-align: left; font-size: 11px; font-weight: 800; border-bottom: 3px solid #d9a441;">ID</th>
+                            <th style="padding: 16px 12px; text-align: left; font-size: 11px; font-weight: 800; border-bottom: 3px solid #d9a441;">N.º</th>
 
                             <th style="padding: 16px 12px; text-align: left; font-size: 11px; font-weight: 800; border-bottom: 3px solid #d9a441;">TÍTULO</th>
 
@@ -101,7 +101,7 @@
                             <tr style="border-bottom: 1px solid #e5e7eb;">
 
                                 <td style="padding: 15px 12px; color: #64748b; font-size: 13px;">
-                                    #{{ $book->id }}
+                                    {{ $loop->iteration }}
                                 </td>
 
                                 <td style="padding: 15px 12px; color: #172b4d; font-weight: 800; font-size: 13px;">

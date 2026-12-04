@@ -58,7 +58,7 @@
                     <tr style="background: #172b4d; color: #ffffff;">
 
                         <th style="padding: 16px; text-align: left; font-size: 13px; font-weight: 700;">
-                            ID
+                            N.º
                         </th>
 
                         <th style="padding: 16px; text-align: left; font-size: 13px; font-weight: 700;">
@@ -87,7 +87,7 @@
                         <tr style="border-bottom: 1px solid #e5eaf1; background: #ffffff;">
 
                             <td style="padding: 15px 16px; color: #64748b; font-size: 13px;">
-                                #{{ $category->id }}
+                                {{ $loop->iteration }}
                             </td>
 
                             <td style="padding: 15px 16px; color: #172b4d; font-size: 14px; font-weight: 700;">
