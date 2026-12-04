@@ -59,7 +59,14 @@ class BookController extends Controller
 
         $perPage = min(max($request->integer('per_page', 15), 1), 100);
 
-        $books = $query->latest()->paginate($perPage)->withQueryString();
+        $sort = in_array($request->input('sort'), ['title', 'year', 'created_at', 'copies_available', 'isbn'], true)
+            ? $request->input('sort')
+            : 'created_at';
+        $direction = $request->input('direction') === 'asc' ? 'asc' : 'desc';
+
+        $books = $query->orderBy($sort, $direction)->orderBy('id', $direction)
+            ->paginate($perPage)
+            ->withQueryString();
 
         return BookResource::collection($books);
     }

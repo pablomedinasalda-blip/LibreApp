@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Loan;
+use App\Models\LoanEvent;
+use App\Services\LoanEventRecorder;
 use App\Models\Book;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -84,13 +86,15 @@ class LoanController extends Controller
             }
 
             // Crear solicitud pendiente
-            Loan::create([
+            $loan = Loan::create([
                 'book_id' => $book->id,
                 'user_id' => $user->id,
                 'status' => 'pending',
                 'due_date' => now()->addDays(15)->toDateString(),
                 'notes' => $validated['notes'] ?? null,
             ]);
+
+            LoanEventRecorder::record($loan, LoanEvent::CREATED, null, 'pending', $user, 'Solicitud de préstamo creada.');
         });
 
         return redirect()->route('loans.index')
@@ -172,6 +176,8 @@ public function approve(Loan $loan)
             'loan_date' => now()->toDateString(),
             'due_date' => now()->addDays(15)->toDateString(),
         ]);
+
+        LoanEventRecorder::record($loan, LoanEvent::APPROVED, 'pending', 'active', auth()->user(), 'Solicitud aprobada. Devolución prevista: ' . $loan->due_date->format('d/m/Y') . '.');
     });
 
     return redirect()->route('loans.index')
@@ -191,10 +197,20 @@ public function reject(Loan $loan)
         );
     }
 
-    $loan->update([
-        'status' => 'rejected',
-        'notes' => trim(($loan->notes ?? '') . ' Solicitud rechazada.'),
-    ]);
+    DB::transaction(function () use ($loan) {
+
+        $loan->update([
+
+            'status' => 'rejected',
+
+            'notes' => trim(($loan->notes ?? '') . ' Solicitud rechazada.'),
+
+        ]);
+
+
+        LoanEventRecorder::record($loan, LoanEvent::REJECTED, 'pending', 'rejected', auth()->user(), 'Solicitud rechazada.');
+
+    });
 
     return redirect()->route('loans.index')
         ->with('success', 'Solicitud rechazada correctamente.');
@@ -217,12 +233,16 @@ public function reject(Loan $loan)
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $previousStatus = $loan->status;
+
             $loan->update([
                 'status' => 'returned',
                 'return_date' => now()->toDateString(),
             ]);
 
             $book->increment('copies_available');
+
+            LoanEventRecorder::record($loan, LoanEvent::RETURNED, $previousStatus, 'returned', auth()->user(), 'Devolución registrada.');
         });
 
         return redirect()->route('loans.index')

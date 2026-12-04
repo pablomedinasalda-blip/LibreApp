@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Confiar en los proxies de Render
         $middleware->trustProxies(at: '*');
 
+        // Actualizar préstamos vencidos (como máximo cada 10 minutos)
+        $middleware->appendToGroup('web', \App\Http\Middleware\SyncOverdueLoans::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\SyncOverdueLoans::class);
+
         // Registrar middleware de roles
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,

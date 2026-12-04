@@ -345,6 +345,48 @@ La respuesta incluye:
 
 La respuesta también informa el origen de los datos y el total de departamentos recuperados.
 
+### 6.9 Autores
+
+| Método | Endpoint | Acceso |
+|---|---|---|
+| GET | `/authors` | Autenticado (`search`, `per_page`; incluye `books_count`) |
+| GET | `/authors/{author}` | Autenticado |
+| POST | `/authors` | Administrador |
+| PUT/PATCH | `/authors/{author}` | Administrador |
+| DELETE | `/authors/{author}` | Administrador. Responde **409** si el autor tiene libros |
+
+### 6.10 Usuarios
+
+`GET /users` (solo administrador): listado con `search`, `role` y `per_page`, incluye `loans_count`. Se usa para filtrar préstamos por usuario.
+
+### 6.11 Filtros, búsqueda y ordenación
+
+| Endpoint | Parámetros adicionales |
+|---|---|
+| `GET /books` | `sort` (`title`, `year`, `created_at`, `copies_available`, `isbn`) y `direction` (`asc`/`desc`) |
+| `GET /loans` | `search` (notas, título o ISBN del libro y, para el administrador, nombre o correo del usuario), `category_id`, `date_field` (`created_at`, `loan_date`, `due_date`, `return_date`), `date_from` y `date_to` (`AAAA-MM-DD`), `sort` (`id`, `created_at`, `loan_date`, `due_date`, `return_date`, `status`) y `direction` |
+
+Los parámetros no válidos responden **422**. Cada préstamo incluye la categoría y el autor de su libro.
+
+### 6.12 Historial de préstamos
+
+`GET /loans/{loan}/events` devuelve la cronología del préstamo (mismos permisos que consultarlo): `created`, `updated`, `approved`, `rejected`, `returned` y `overdue`, con el estado anterior y nuevo, la descripción, el usuario que actuó (`null` si fue el sistema) y la fecha. Las acciones realizadas desde la web también se registran.
+
+### 6.13 Préstamos vencidos
+
+Los préstamos activos cuya fecha de devolución ya pasó se marcan como `overdue` y se registra el evento correspondiente:
+
+- Comando `php artisan loans:mark-overdue`, programado cada hora en `routes/console.php`.
+- Como Render Free no ofrece tareas programadas, el middleware `SyncOverdueLoans` ejecuta la misma actualización en las peticiones web y API, como máximo una vez cada 10 minutos.
+
+### 6.14 Portadas
+
+Los libros incluyen `cover_url`: una URL firmada temporal (60 minutos) para las portadas del bucket privado, o la URL original si la portada es externa. Para cambiar la portada desde la API se envía `multipart/form-data` con `POST /books/{book}` y `_method=PATCH` (jpg, jpeg, png o webp; máximo 2 MB).
+
+### 6.15 Resumen ampliado
+
+`GET /resumen` incluye además: `authors.total`, `books.unavailable`, `books_by_category`, `loans_by_month` (últimos 6 meses; todos los préstamos para el administrador y los propios para el lector), `me` (préstamos propios por estado, límite de 3 activos y próximas devoluciones), `recent_loans` y `recent_books`.
+
 ## 7. Integración con APIs públicas
 
 ### 7.1 API Colombia
@@ -652,6 +694,11 @@ Medidas de producción:
 - Integración de registros con Better Stack.
 - Configuración de Sentry y Resend.
 
+
+### Migraciones en el despliegue
+
+Render Free no ofrece *Pre-Deploy Command*. El contenedor arranca con `docker/render/start.sh`, que ejecuta `php artisan migrate --force --isolated` antes de iniciar Apache: si una migración falla, Apache no se inicia y Render mantiene la versión anterior. En los reinicios no hay nada que migrar. Las migraciones se revisan en un pull request y se prueban contra TiDB antes de desplegarse.
+
 ## 14. Pruebas realizadas
 
 Se ejecutó la suite automatizada de Laravel:
@@ -660,7 +707,7 @@ Se ejecutó la suite automatizada de Laravel:
 php artisan test
 ```
 
-**Resultado registrado: 43 pruebas aprobadas.**
+**Resultado registrado: 59 pruebas aprobadas** (ejecutadas contra TiDB 8.5, el mismo motor que producción).
 
 También se realizaron verificaciones de:
 

@@ -61,5 +61,6 @@ RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cac
 ENV PORT=10000
 EXPOSE 10000
 
-# Iniciar Apache configurando el puerto dinámico de Render en caliente
-CMD ["bash", "-c", "sed -i 's/^Listen 80$/Listen ${PORT}/' /etc/apache2/ports.conf && sed -i \"s/<VirtualHost \\\\*:80>/<VirtualHost *:${PORT}>/\" /etc/apache2/sites-available/000-default.conf && apache2-foreground"]
+# Aplicar migraciones pendientes e iniciar Apache con el puerto dinámico de Render
+# (ver docker/render/start.sh).
+CMD ["/var/www/html/docker/render/start.sh"]
