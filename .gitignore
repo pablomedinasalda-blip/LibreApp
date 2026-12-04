@@ -15,3 +15,20 @@ Thumbs.db
 # Archivos locales de pruebas y respaldos
 backups/
 curl
+# Entornos locales con credenciales (solo se versionan los ejemplos)
+.env.*
+!.env.example
+!.env.docker.example
+
+# Herramientas locales, cachés y registros
+/.phpunit.cache
+/storage/pail
+/auth.json
+npm-debug.log
+yarn-error.log
+*.log
+/.idea
+/.vscode
+/.fleet
+/.zed
+.DS_Store
