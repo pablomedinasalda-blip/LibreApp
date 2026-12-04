@@ -139,3 +139,15 @@ test('la web no elimina una categoría, un autor o un libro con registros asocia
         ->and($author->fresh())->not->toBeNull()
         ->and($book->fresh())->not->toBeNull();
 });
+
+test('los listados web muestran un número consecutivo en lugar del id interno', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    // TiDB asigna los id por bloques: dos registros seguidos pueden tener 1 y 2030001.
+    App\Models\Category::forceCreate(['id' => 1, 'name' => 'Novela romántica', 'slug' => 'novela-romantica']);
+    App\Models\Category::forceCreate(['id' => 2030001, 'name' => 'Literatura fantástica', 'slug' => 'literatura-fantastica']);
+
+    $this->actingAs($admin)->get('/categorias')
+        ->assertOk()
+        ->assertSeeInOrder(['N.º', '1', 'Novela romántica', '2', 'Literatura fantástica'])
+        ->assertDontSee('#2030001');
+});

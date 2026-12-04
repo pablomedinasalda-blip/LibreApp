@@ -56,7 +56,7 @@
 
                     <thead>
                     <tr style="background: #f1f5f9; color: #172b4d;">
-                        <th style="padding: 16px 12px; border-bottom: 2px solid #d9a441; text-align: center; font-size: 12px; font-weight: 800;">ID</th>
+                        <th style="padding: 16px 12px; border-bottom: 2px solid #d9a441; text-align: center; font-size: 12px; font-weight: 800;">N.º</th>
                         <th style="padding: 16px 12px; border-bottom: 2px solid #d9a441; text-align: left; font-size: 12px; font-weight: 800;">LIBRO</th>
                         <th style="padding: 16px 12px; border-bottom: 2px solid #d9a441; text-align: left; font-size: 12px; font-weight: 800;">LECTOR</th>
                         <th style="padding: 16px 12px; border-bottom: 2px solid #d9a441; text-align: center; font-size: 12px; font-weight: 800;">ESTADO</th>
@@ -71,7 +71,7 @@
                         <tr style="border-bottom: 1px solid #e2e8f0;">
 
                             <td style="padding: 15px 12px; text-align: center; color: #64748b; font-weight: 700;">
-                                #{{ $loan->id }}
+                                {{ $loop->iteration }}
                             </td>
 
                             <td style="padding: 15px 12px; color: #172b4d; font-weight: 700;">

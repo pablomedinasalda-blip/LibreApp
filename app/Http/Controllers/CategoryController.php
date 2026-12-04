@@ -11,7 +11,7 @@ class CategoryController extends Controller
     // Mostrar todas las categorías
     public function index()
     {
-        $categories = Category::all();
+        $categories = Category::orderBy('id')->get();
 
         return view('categories.index', compact('categories'));
     }

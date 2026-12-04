@@ -13,7 +13,7 @@ class BookController extends Controller
     // Mostrar todos los libros
     public function index()
     {
-        $books = Book::with(['author', 'category'])->get();
+        $books = Book::with(['author', 'category'])->orderBy('id')->get();
 
         return view('books.index', compact('books'));
     }
