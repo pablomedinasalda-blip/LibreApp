@@ -24,6 +24,14 @@ class LoanResource extends JsonResource
                     'id' => $this->book->id,
                     'title' => $this->book->title,
                     'isbn' => $this->book->isbn,
+                    'category' => $this->book->relationLoaded('category') && $this->book->category ? [
+                        'id' => $this->book->category->id,
+                        'name' => $this->book->category->name,
+                    ] : null,
+                    'author' => $this->book->relationLoaded('author') && $this->book->author ? [
+                        'id' => $this->book->author->id,
+                        'name' => $this->book->author->name,
+                    ] : null,
                 ];
             }),
 

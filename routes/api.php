@@ -49,6 +49,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/loans/{loan}/approve', [LoanController::class, 'approve']);
         Route::post('/loans/{loan}/reject', [LoanController::class, 'reject']);
         Route::post('/loans/{loan}/return', [LoanController::class, 'returnBook']);
+
+        // HISTORIAL DE EVENTOS DE UN PRESTAMO
+        Route::get('/loans/{loan}/events', [LoanController::class, 'events']);
     });
 
 });

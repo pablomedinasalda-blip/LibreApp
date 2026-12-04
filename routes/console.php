@@ -13,3 +13,7 @@ Artisan::command('inspire', function () {
 // que lleven al menos 24 horas expirados.
 Schedule::command('sanctum:prune-expired --hours=24')
     ->daily();
+
+// Marcar préstamos vencidos cada hora (si la infraestructura ejecuta el scheduler).
+// En Render Free, el middleware SyncOverdueLoans cumple esta función.
+Schedule::command('loans:mark-overdue')->hourly();

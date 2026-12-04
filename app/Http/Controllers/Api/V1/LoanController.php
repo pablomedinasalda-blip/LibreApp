@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreLoanRequest;
 use App\Http\Requests\Api\V1\UpdateLoanRequest;
+use App\Http\Resources\Api\V1\LoanEventResource;
 use App\Http\Resources\Api\V1\LoanResource;
 use App\Models\Book;
 use App\Models\Loan;
+use App\Models\LoanEvent;
+use App\Services\LoanEventRecorder;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -24,10 +27,31 @@ class LoanController extends Controller
     {
         Gate::authorize('viewAny', Loan::class);
 
-        $query = Loan::with(['book', 'user']);
+        $allowedStatuses = ['pending', 'active', 'overdue', 'returned', 'rejected'];
+
+        if ($request->filled('status') && !in_array($request->input('status'), $allowedStatuses, true)) {
+            return response()->json([
+                'message' => 'Invalid loan status.',
+                'allowed_statuses' => $allowedStatuses,
+            ], 422);
+        }
+
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:191'],
+            'category_id' => ['nullable', 'integer'],
+            'date_field' => ['nullable', 'in:created_at,loan_date,due_date,return_date'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
+            'sort' => ['nullable', 'in:id,created_at,loan_date,due_date,return_date,status'],
+            'direction' => ['nullable', 'in:asc,desc'],
+        ]);
+
+        $query = Loan::with(['book.category', 'book.author', 'user']);
 
         // Los lectores solo consultan sus propios prestamos.
-        if ($request->user()->role !== 'admin') {
+        $isAdmin = $request->user()->role === 'admin';
+
+        if (!$isAdmin) {
             $query->where('user_id', $request->user()->id);
         } elseif ($request->filled('user_id')) {
             $query->where('user_id', $request->integer('user_id'));
@@ -37,30 +61,64 @@ class LoanController extends Controller
             $query->where('book_id', $request->integer('book_id'));
         }
 
-        $allowedStatuses = [
-            'pending',
-            'active',
-            'overdue',
-            'returned',
-            'rejected',
-        ];
-
         if ($request->filled('status')) {
-            if (!in_array($request->input('status'), $allowedStatuses, true)) {
-                return response()->json([
-                    'message' => 'Invalid loan status.',
-                    'allowed_statuses' => $allowedStatuses,
-                ], 422);
-            }
-
             $query->where('status', $request->input('status'));
         }
 
+        // Busqueda por descripcion (notas), libro, ISBN y, para el administrador, usuario.
+        if (!empty($filters['search'])) {
+            $search = $filters['search'];
+
+            $query->where(function ($q) use ($search, $isAdmin) {
+                $q->where('notes', 'like', "%{$search}%")
+                    ->orWhereHas('book', function ($bookQuery) use ($search) {
+                        $bookQuery->where('title', 'like', "%{$search}%")
+                            ->orWhere('isbn', 'like', "%{$search}%");
+                    });
+
+                if ($isAdmin) {
+                    $q->orWhereHas('user', function ($userQuery) use ($search) {
+                        $userQuery->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
+                }
+            });
+        }
+
+        if (!empty($filters['category_id'])) {
+            $categoryId = (int) $filters['category_id'];
+            $query->whereHas('book', fn ($bookQuery) => $bookQuery->where('category_id', $categoryId));
+        }
+
+        $dateField = $filters['date_field'] ?? 'created_at';
+
+        if (!empty($filters['date_from'])) {
+            $query->whereDate($dateField, '>=', $filters['date_from']);
+        }
+
+        if (!empty($filters['date_to'])) {
+            $query->whereDate($dateField, '<=', $filters['date_to']);
+        }
+
+        $sort = $filters['sort'] ?? 'created_at';
+        $direction = $filters['direction'] ?? 'desc';
+        $query->orderBy($sort, $direction)->orderBy('id', $direction);
+
         $perPage = min(max($request->integer('per_page', 15), 1), 100);
 
-        $loans = $query->latest()->paginate($perPage)->withQueryString();
+        $loans = $query->paginate($perPage)->withQueryString();
 
         return LoanResource::collection($loans);
+    }
+
+    /**
+     * Historial de eventos de un prestamo.
+     */
+    public function events(Request $request, Loan $loan)
+    {
+        Gate::authorize('view', $loan);
+
+        return LoanEventResource::collection($loan->events()->with('user')->get());
     }
 
     /**
@@ -70,7 +128,7 @@ class LoanController extends Controller
     {
         Gate::authorize('view', $loan);
 
-        $loan->load(['book', 'user']);
+        $loan->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
     }
@@ -115,16 +173,20 @@ class LoanController extends Controller
                 ]);
             }
 
-            return Loan::create([
+            $loan = Loan::create([
                 'book_id' => $book->id,
                 'user_id' => $user->id,
                 'status' => 'pending',
                 'due_date' => now()->addDays(15)->toDateString(),
                 'notes' => $data['notes'] ?? null,
             ]);
+
+            LoanEventRecorder::record($loan, LoanEvent::CREATED, null, 'pending', $user, 'Solicitud de préstamo creada.');
+
+            return $loan;
         });
 
-        $loan->load(['book', 'user']);
+        $loan->load(['book.category', 'book.author', 'user']);
 
         return (new LoanResource($loan))
             ->response()
@@ -144,8 +206,11 @@ class LoanController extends Controller
             ], 409);
         }
 
-        $loan->update($request->validated());
-        $loan->load(['book', 'user']);
+        DB::transaction(function () use ($request, $loan) {
+            $loan->update($request->validated());
+            LoanEventRecorder::record($loan, LoanEvent::UPDATED, 'pending', 'pending', $request->user(), 'Notas de la solicitud actualizadas.');
+        });
+        $loan->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
     }
@@ -176,8 +241,9 @@ class LoanController extends Controller
     public function approve(Request $request, Loan $loan)
     {
         Gate::authorize('approve', $loan);
+        $actor = $request->user();
 
-        DB::transaction(function () use ($loan) {
+        DB::transaction(function () use ($loan, $actor) {
 
             $user = User::whereKey($loan->user_id)
                 ->lockForUpdate()
@@ -220,9 +286,11 @@ class LoanController extends Controller
                 'loan_date' => now()->toDateString(),
                 'due_date' => now()->addDays(15)->toDateString(),
             ]);
+
+            LoanEventRecorder::record($lockedLoan, LoanEvent::APPROVED, 'pending', 'active', $actor, 'Solicitud aprobada. Devolución prevista: ' . $lockedLoan->due_date->format('d/m/Y') . '.');
         });
 
-        $loan->refresh()->load(['book', 'user']);
+        $loan->refresh()->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
     }
@@ -233,8 +301,9 @@ class LoanController extends Controller
     public function reject(Request $request, Loan $loan)
     {
         Gate::authorize('reject', $loan);
+        $actor = $request->user();
 
-        DB::transaction(function () use ($loan) {
+        DB::transaction(function () use ($loan, $actor) {
             $lockedLoan = Loan::whereKey($loan->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -251,9 +320,11 @@ class LoanController extends Controller
                     ($lockedLoan->notes ?? '') . ' Request rejected.'
                 ),
             ]);
+
+            LoanEventRecorder::record($lockedLoan, LoanEvent::REJECTED, 'pending', 'rejected', $actor, 'Solicitud rechazada.');
         });
 
-        $loan->refresh()->load(['book', 'user']);
+        $loan->refresh()->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
     }
@@ -264,8 +335,9 @@ class LoanController extends Controller
     public function returnBook(Request $request, Loan $loan)
     {
         Gate::authorize('returnBook', $loan);
+        $actor = $request->user();
 
-        DB::transaction(function () use ($loan) {
+        DB::transaction(function () use ($loan, $actor) {
             $lockedLoan = Loan::whereKey($loan->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -286,15 +358,19 @@ class LoanController extends Controller
                 ]);
             }
 
+            $previousStatus = $lockedLoan->status;
+
             $lockedLoan->update([
                 'status' => 'returned',
                 'return_date' => now()->toDateString(),
             ]);
 
+            LoanEventRecorder::record($lockedLoan, LoanEvent::RETURNED, $previousStatus, 'returned', $actor, 'Devolución registrada.');
+
             $book->increment('copies_available');
         });
 
-        $loan->refresh()->load(['book', 'user']);
+        $loan->refresh()->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
     }
