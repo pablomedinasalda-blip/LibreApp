@@ -16,6 +16,27 @@ Permite administrar libros, autores, categorías y préstamos. Los usuarios pued
 
 El proyecto incorpora una API REST versionada, autenticación mediante Laravel Sanctum, autorización basada en roles y políticas, validación de datos, documentación OpenAPI e integración con servicios externos.
 
+### 1.1 Arquitectura
+
+LibreApp tiene dos aplicaciones que comparten el mismo backend y la misma base de datos:
+
+| Componente | Repositorio | Función |
+|---|---|---|
+| **LibreApp Web** (este repositorio) | `pablomedinasalda-blip/LibreApp` | Aplicación web (Blade) y API REST `/api/v1` en un único proyecto Laravel |
+| **LibreApp Mobile** | `pablomedinasalda-blip/LibreApp-Mobile` | App en Python + Flet (escritorio y Android) que solo usa la API |
+
+```text
+Navegador ──(sesión web)──┐
+                          ├──► Laravel 12 en Render (Docker) ──► TiDB Cloud (MySQL)
+App móvil ──(token Bearer)┘            │
+                                       ├──► Backblaze B2 (portadas, bucket privado)
+                                       ├──► Resend (correo) · Better Stack (logs) · Sentry (errores)
+                                       └──► API Colombia (departamentos)
+```
+
+- La web y la API usan los mismos modelos, políticas y reglas de negocio, así que un cambio hecho desde la app móvil se ve de inmediato en la web y al revés.
+- La web autentica con sesión y protección CSRF (Laravel Breeze). La API autentica con tokens de Laravel Sanctum.
+
 ## 2. Tecnologías utilizadas
 
 - **PHP 8.2:** lenguaje de programación.
@@ -29,6 +50,11 @@ El proyecto incorpora una API REST versionada, autenticación mediante Laravel S
 - **Vite:** compilación de recursos frontend.
 - **Composer:** gestión de dependencias PHP.
 - **Node.js y npm:** gestión de dependencias JavaScript.
+- **Pest:** pruebas automatizadas.
+- **Docker:** imagen de producción y entorno local (`compose.local.yaml`).
+- **Render:** alojamiento de la aplicación.
+- **TiDB Cloud:** base de datos de producción.
+- **Backblaze B2:** almacenamiento de portadas.
 - **Bruno:** pruebas y documentación de solicitudes HTTP.
 - **Scramble:** generación de documentación OpenAPI.
 - **Git y GitHub:** control de versiones.
@@ -42,7 +68,7 @@ El proyecto incorpora una API REST versionada, autenticación mediante Laravel S
 - Búsqueda por título, ISBN o autor.
 - Consulta de detalles y disponibilidad.
 - Solicitud de préstamos.
-- Consulta de los préstamos propios.
+- Consulta de los préstamos propios y de su historial.
 - Gestión de la cuenta y recuperación de contraseña.
 
 ### 3.2 Administradores
@@ -52,7 +78,8 @@ El proyecto incorpora una API REST versionada, autenticación mediante Laravel S
 - Gestionar categorías.
 - Aprobar o rechazar solicitudes de préstamo.
 - Registrar devoluciones.
-- Consultar información general de la biblioteca.
+- Consultar información general de la biblioteca en el panel principal.
+- Consultar el historial de cada préstamo.
 - Administrar el inventario de ejemplares.
 
 ### 3.3 Reglas de préstamos
@@ -65,6 +92,8 @@ El proyecto incorpora una API REST versionada, autenticación mediante Laravel S
 - No se pueden aprobar solicitudes si el libro está inactivo o no tiene ejemplares disponibles.
 - Solo se pueden actualizar préstamos pendientes.
 - Solo se pueden eliminar préstamos pendientes o rechazados.
+- Los préstamos activos cuya fecha de devolución ya pasó se marcan como `overdue` automáticamente (ver 6.12).
+- Cada cambio de estado se registra en el historial del préstamo (`loan_events`), tanto desde la web como desde la API.
 - Las operaciones críticas utilizan transacciones y bloqueos para proteger la integridad del inventario.
 
 ## 4. Base de datos
@@ -80,6 +109,10 @@ Las principales tablas son:
 | `categories` | Categorías de libros |
 | `books` | Información e inventario de libros |
 | `loans` | Solicitudes y registros de préstamos |
+| `loan_events` | Historial de cambios de estado de cada préstamo |
+| `personal_access_tokens` | Tokens de la API (Sanctum) |
+
+Además están las tablas estándar de Laravel (`sessions`, `cache`, `jobs`, `password_reset_tokens`, `migrations`).
 
 ### Relaciones principales
 
@@ -88,6 +121,25 @@ Las principales tablas son:
 - Cada libro pertenece a un autor y una categoría.
 - Un usuario puede tener múltiples préstamos.
 - Un libro puede estar asociado a múltiples préstamos.
+- Un préstamo tiene muchos eventos de historial; cada evento puede indicar el usuario que actuó.
+
+### Conexión con TiDB Cloud
+
+TiDB es compatible con MySQL, así que se usa el driver `mysql` de Laravel con conexión TLS:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=<host de TiDB Cloud>
+DB_PORT=4000
+DB_DATABASE=<base de datos>
+DB_USERNAME=<usuario>
+DB_PASSWORD=<contraseña>
+MYSQL_ATTR_SSL_CA=/var/www/html/certs/isrgrootx1.pem
+```
+
+`certs/isrgrootx1.pem` es el certificado público de la autoridad ISRG Root X1, con el que se valida el certificado del servidor TiDB. No es un secreto. La imagen Docker ya define `MYSQL_ATTR_SSL_CA` con esa ruta. Los valores reales solo se configuran en Render.
+
+Para desarrollo se usa una base MySQL local. Nunca se debe conectar el entorno local a la base de producción.
 
 ## 5. Instalación y ejecución local
 
@@ -115,10 +167,11 @@ npm install
 
 ### 5.4 Configurar el entorno
 
-Crear el archivo `.env`:
+Crear el archivo `.env` (no se versiona):
 
 ```bash
-copy .env.example .env
+cp .env.example .env        # Linux / macOS
+copy .env.example .env      # Windows
 ```
 
 Configurar los datos de conexión:
@@ -138,6 +191,26 @@ DB_PASSWORD=
 ```
 
 Los valores deben ajustarse a la configuración local.
+
+**Variables de entorno.** Ninguna tiene valores reales en el repositorio:
+
+| Grupo | Variables |
+|---|---|
+| Aplicación | `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_URL` |
+| Base de datos | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `MYSQL_ATTR_SSL_CA` (solo TiDB) |
+| Sesión y caché | `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` |
+| Correo (Resend) | `MAIL_MAILER`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` |
+| Portadas (Backblaze B2) | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_USE_PATH_STYLE_ENDPOINT` |
+| Registros y errores | `LOG_STACK`, `LOG_LEVEL`, `BETTER_STACK_SOURCE_TOKEN`, `BETTER_STACK_SOURCE_ENDPOINT`, `SENTRY_LARAVEL_DSN` |
+
+Sin las variables de B2 la aplicación funciona, pero no puede subir ni mostrar portadas.
+
+**Alternativa con Docker.** `compose.local.yaml` levanta la misma imagen de producción con una base MySQL local, en `http://127.0.0.1:8080`:
+
+```bash
+cp .env.docker.example .env.docker   # completar APP_KEY y contraseñas locales
+docker compose -f compose.local.yaml up -d --build
+```
 
 ### 5.5 Generar la clave de aplicación
 
@@ -251,9 +324,13 @@ El inicio de sesión tiene un límite de cinco solicitudes por minuto.
 | `author_id` | Filtrar por autor |
 | `active` | Filtrar por estado activo o inactivo; solo administrador |
 | `available` | Mostrar libros con ejemplares disponibles cuando sea `true` |
+| `sort` | `title`, `year`, `created_at`, `copies_available` o `isbn` |
+| `direction` | `asc` o `desc` |
 | `per_page` | Cantidad de registros por página |
 
 La paginación utiliza 15 registros por defecto, con mínimo de 1 y máximo de 100.
+
+Cada libro incluye `cover_url`. Para las portadas del bucket privado es una URL firmada temporal (60 minutos); si la portada es externa, es la URL original. Para cambiar la portada desde la API se envía `multipart/form-data` con `POST /books/{book}` y `_method=PATCH` (jpg, jpeg, png o webp; máximo 2 MB).
 
 Los lectores solamente pueden consultar libros activos. Las operaciones de creación, actualización y eliminación están reservadas al administrador.
 
@@ -290,15 +367,23 @@ Las operaciones de escritura están reservadas al administrador. No se permite e
 | POST | `/loans/{loan}/approve` | Aprobar solicitud |
 | POST | `/loans/{loan}/reject` | Rechazar solicitud |
 | POST | `/loans/{loan}/return` | Registrar devolución |
+| GET | `/loans/{loan}/events` | Historial del préstamo |
 
 **Parámetros de consulta:**
 
 | Parámetro | Descripción |
 |---|---|
+| `search` | Notas, título o ISBN del libro y, para el administrador, nombre o correo del usuario |
 | `user_id` | Filtrar por usuario; solo administrador |
 | `book_id` | Filtrar por libro |
+| `category_id` | Filtrar por la categoría del libro |
 | `status` | Filtrar por estado |
+| `date_field` | `created_at`, `loan_date`, `due_date` o `return_date`, con `date_from` y `date_to` (`AAAA-MM-DD`) |
+| `sort` | `id`, `created_at`, `loan_date`, `due_date`, `return_date` o `status` |
+| `direction` | `asc` o `desc` |
 | `per_page` | Cantidad de registros por página |
+
+Los parámetros no válidos responden **422**. Cada préstamo incluye la categoría y el autor de su libro.
 
 Estados permitidos:
 
@@ -324,6 +409,11 @@ Incluye:
 - Cantidad de categorías.
 - Préstamos agrupados por estado.
 - Cantidad total de usuarios y administradores.
+- Total de autores y libros sin ejemplares disponibles.
+- Libros por categoría (`books_by_category`).
+- Préstamos de los últimos 6 meses (`loans_by_month`): todos para el administrador y solo los propios para el lector.
+- Datos del usuario (`me`): sus préstamos por estado, el límite de 3 préstamos activos y sus próximas devoluciones.
+- Préstamos y libros recientes (`recent_loans`, `recent_books`).
 
 ### 6.8 API pública de departamentos
 
@@ -359,33 +449,16 @@ La respuesta también informa el origen de los datos y el total de departamentos
 
 `GET /users` (solo administrador): listado con `search`, `role` y `per_page`, incluye `loans_count`. Se usa para filtrar préstamos por usuario.
 
-### 6.11 Filtros, búsqueda y ordenación
-
-| Endpoint | Parámetros adicionales |
-|---|---|
-| `GET /books` | `sort` (`title`, `year`, `created_at`, `copies_available`, `isbn`) y `direction` (`asc`/`desc`) |
-| `GET /loans` | `search` (notas, título o ISBN del libro y, para el administrador, nombre o correo del usuario), `category_id`, `date_field` (`created_at`, `loan_date`, `due_date`, `return_date`), `date_from` y `date_to` (`AAAA-MM-DD`), `sort` (`id`, `created_at`, `loan_date`, `due_date`, `return_date`, `status`) y `direction` |
-
-Los parámetros no válidos responden **422**. Cada préstamo incluye la categoría y el autor de su libro.
-
-### 6.12 Historial de préstamos
+### 6.11 Historial de préstamos
 
 `GET /loans/{loan}/events` devuelve la cronología del préstamo (mismos permisos que consultarlo): `created`, `updated`, `approved`, `rejected`, `returned` y `overdue`, con el estado anterior y nuevo, la descripción, el usuario que actuó (`null` si fue el sistema) y la fecha. Las acciones realizadas desde la web también se registran.
 
-### 6.13 Préstamos vencidos
+### 6.12 Préstamos vencidos
 
 Los préstamos activos cuya fecha de devolución ya pasó se marcan como `overdue` y se registra el evento correspondiente:
 
 - Comando `php artisan loans:mark-overdue`, programado cada hora en `routes/console.php`.
 - Como Render Free no ofrece tareas programadas, el middleware `SyncOverdueLoans` ejecuta la misma actualización en las peticiones web y API, como máximo una vez cada 10 minutos.
-
-### 6.14 Portadas
-
-Los libros incluyen `cover_url`: una URL firmada temporal (60 minutos) para las portadas del bucket privado, o la URL original si la portada es externa. Para cambiar la portada desde la API se envía `multipart/form-data` con `POST /books/{book}` y `_method=PATCH` (jpg, jpeg, png o webp; máximo 2 MB).
-
-### 6.15 Resumen ampliado
-
-`GET /resumen` incluye además: `authors.total`, `books.unavailable`, `books_by_category`, `loans_by_month` (últimos 6 meses; todos los préstamos para el administrador y los propios para el lector), `me` (préstamos propios por estado, límite de 3 activos y próximas devoluciones), `recent_loans` y `recent_books`.
 
 ## 7. Integración con APIs públicas
 
@@ -440,6 +513,8 @@ Clases implementadas:
 
 - `StoreBookRequest`
 - `UpdateBookRequest`
+- `StoreAuthorRequest`
+- `UpdateAuthorRequest`
 - `StoreCategoryRequest`
 - `UpdateCategoryRequest`
 - `StoreLoanRequest`
@@ -484,6 +559,7 @@ La aplicación utiliza autenticación y autorización mediante mecanismos de Lar
 Se implementaron las siguientes políticas:
 
 - `BookPolicy`
+- `AuthorPolicy`
 - `CategoryPolicy`
 - `LoanPolicy`
 
@@ -492,7 +568,8 @@ Las políticas controlan las operaciones según el rol y la propiedad de los rec
 Reglas principales:
 
 - Solo el administrador puede crear, actualizar y eliminar libros.
-- Solo el administrador puede crear, actualizar y eliminar categorías.
+- Solo el administrador puede crear, actualizar y eliminar categorías y autores.
+- Solo el administrador puede consultar el listado de usuarios (`GET /users`).
 - Los lectores consultan libros activos.
 - Los lectores solo pueden consultar y gestionar sus propios préstamos.
 - Solo el administrador puede aprobar o rechazar préstamos y registrar devoluciones.
@@ -500,7 +577,8 @@ Reglas principales:
 Otras medidas:
 
 - Autenticación mediante Sanctum.
-- Protección de rutas privadas con `auth:sanctum`.
+- Protección de rutas privadas con `auth:sanctum` en la API, y con `auth` y `role:admin` en la web: el lector recibe **403** en la gestión de libros, autores y categorías.
+- Las rutas de la API tienen nombres propios (`api.v1.*`), así que los enlaces de la web nunca apuntan a la API.
 - Validación mediante Form Requests.
 - Limitación de solicitudes al inicio de sesión.
 - Protección CSRF en la aplicación web.
@@ -670,58 +748,87 @@ Se verificó la recepción de un evento de prueba desde el entorno local. La con
 
 La aplicación se encuentra desplegada en Render.
 
-**Aplicación:**
+- **Aplicación:** https://libreapp.website
+- **Repositorio:** https://github.com/pablomedinasalda-blip/LibreApp
+- **Base de datos:** TiDB Cloud.
 
-https://libreapp.website
+### 13.1 Funcionamiento del despliegue
 
-**Repositorio:**
+- Render construye el `Dockerfile` en cada cambio de la rama `main`:
+  - etapa `node:22-alpine`: compila los recursos con Vite;
+  - etapa `php:8.2-apache`: instala las dependencias de Composer sin las de desarrollo.
+- El contenedor escucha en el puerto `10000` y arranca con `docker/render/start.sh`.
+- Las variables de entorno (sección 5.4) se configuran en el panel de Render. Ninguna está en el repositorio.
+- `/up` es la ruta de verificación de estado de Laravel.
 
-https://github.com/pablomedinasalda-blip/LibreApp
+### 13.2 Migraciones en el despliegue
 
-**Dominio:** `libreapp.website`
+Render Free no ofrece *Pre-Deploy Command* ni consola. Por eso `docker/render/start.sh` ejecuta `php artisan migrate --force --isolated` antes de iniciar Apache:
 
-**Base de datos:** TiDB.
+- Si una migración falla, Apache no se inicia y Render mantiene la versión anterior.
+- En los reinicios no hay nada que migrar.
 
-La configuración de producción utiliza variables de entorno para las credenciales de base de datos, servicios externos y parámetros de Laravel.
+Las migraciones son aditivas. Se revisan en un pull request y se prueban contra TiDB, con una copia del respaldo de producción, antes de desplegarse.
 
-Medidas de producción:
+### 13.3 Tareas programadas
 
-- HTTPS habilitado.
-- `APP_ENV=production`.
+Render Free tampoco ejecuta tareas programadas. El paso de préstamos a `overdue` se hace con el middleware `SyncOverdueLoans` (ver 6.12). `sanctum:prune-expired` y `loans:mark-overdue` quedan programados en `routes/console.php` para un servidor con *scheduler*.
+
+### 13.4 Medidas de producción
+
+- HTTPS habilitado y `APP_ENV=production`.
 - `APP_DEBUG=false`.
 - Credenciales almacenadas en Render.
-- Conexión con la base de datos de producción.
 - Integración de registros con Better Stack.
 - Configuración de Sentry y Resend.
 
-
-### Migraciones en el despliegue
-
-Render Free no ofrece *Pre-Deploy Command*. El contenedor arranca con `docker/render/start.sh`, que ejecuta `php artisan migrate --force --isolated` antes de iniciar Apache: si una migración falla, Apache no se inicia y Render mantiene la versión anterior. En los reinicios no hay nada que migrar. Las migraciones se revisan en un pull request y se prueban contra TiDB antes de desplegarse.
-
 ## 14. Pruebas realizadas
 
-Se ejecutó la suite automatizada de Laravel:
+### 14.1 Pruebas automatizadas
 
 ```bash
 php artisan test
 ```
 
-**Resultado registrado: 59 pruebas aprobadas** (ejecutadas contra TiDB 8.5, el mismo motor que producción).
+**Resultado: 66 pruebas aprobadas (222 aserciones)**, ejecutadas contra TiDB 8.5, el mismo motor que producción. Cubren:
 
-También se realizaron verificaciones de:
+- autenticación con Sanctum, permisos por rol y respuestas 401, 403, 404, 409 y 422;
+- CRUD de libros, autores y categorías, y portadas;
+- reglas de préstamo, historial, vencimiento automático, filtros, ordenación y paginación;
+- resumen del dashboard;
+- rutas de la web: ningún enlace de las vistas apunta a la API, el menú de cada rol abre sus módulos, y se puede ver, editar y actualizar una categoría o un autor.
 
-- Conexión a MySQL.
-- Autenticación mediante Sanctum.
-- Acceso permitido y denegado según roles.
-- Validaciones de solicitudes.
-- Respuestas HTTP de error.
-- Limitación de solicitudes.
+### 14.2 Pruebas en producción
+
+| Prueba | Resultado |
+|---|---|
+| Inicio de sesión de administrador y lector desde la API (`scripts/probar_autenticacion.py` de LibreApp Mobile) | Correcto con ambos perfiles |
+| Sincronización web ↔ móvil (`scripts/probar_sincronizacion.py --con-web` de LibreApp Mobile) | Correcto |
+
+La prueba de sincronización cubre:
+
+- creación de autor, categoría y libro desde la API, visibles en el catálogo público de la web;
+- portada subida a Backblaze B2 y descargada con su URL firmada;
+- solicitud del lector, rechazo del administrador e historial del préstamo;
+- libro desactivado que deja de verse en la web;
+- comparación del catálogo web con la API;
+- categoría creada en la web y leída desde la API;
+- eliminación de todos los registros de prueba.
+
+### 14.3 Navegación web
+
+El menú lateral llevaba a `/api/v1/...` en Libros, Autores, Categorías y Préstamos, y ver o editar una categoría o un autor fallaba. Se corrigió en el PR #9:
+
+- Pruebas automatizadas, en 14.1.
+- Clic real en Chromium, en escritorio (1366 px) y móvil (390 px), con los roles de administrador y lector, contra una copia local del backend: cada opción del menú abre su módulo y no hay errores de JavaScript.
+
+### 14.4 Otras verificaciones
+
 - Consulta de departamentos desde API Colombia.
-- Funcionamiento de la documentación Scramble.
+- Documentación Scramble.
 - Recepción de registros en Better Stack.
 - Envío de correo de prueba con Resend.
-- Conexión local con Backblaze B2.
+- Conexión con Backblaze B2.
 - Recepción de evento de prueba en Sentry desde el entorno local.
 
 ## 15. Evidencias del proyecto
