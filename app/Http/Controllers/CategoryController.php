@@ -73,6 +73,11 @@ class CategoryController extends Controller
     // Eliminar una categoría
     public function destroy(Category $category)
     {
+        if ($category->books()->exists()) {
+            return redirect()->route('categories.index')
+                ->with('error', 'No se puede eliminar esta categoría porque tiene libros asociados.');
+        }
+
         $category->delete();
 
         return redirect()->route('categories.index')

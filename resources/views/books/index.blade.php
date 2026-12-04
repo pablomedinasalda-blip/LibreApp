@@ -33,6 +33,12 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; border-left: 5px solid #dc2626; padding: 15px 20px; border-radius: 10px; margin-bottom: 25px; font-weight: 600;">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             {{-- Tarjeta principal --}}
             <div style="background: #ffffff; border-radius: 16px; padding: 25px; box-shadow: 0 5px 20px rgba(23,43,77,0.07); border: 1px solid #e2e8f0;">
 
