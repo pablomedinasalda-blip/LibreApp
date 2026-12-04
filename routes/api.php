@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AuthorController;
+use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\BookController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\LoanController;
@@ -30,6 +32,12 @@ Route::prefix('v1')->group(function () {
 
         // CRUD DE LIBROS
         Route::apiResource('books', BookController::class);
+
+        // CRUD DE AUTORES
+        Route::apiResource('authors', AuthorController::class);
+
+        // USUARIOS (solo administrador)
+        Route::get('/users', [UserController::class, 'index']);
 
         // CRUD DE CATEGORIAS
         Route::apiResource('categories', CategoryController::class);
