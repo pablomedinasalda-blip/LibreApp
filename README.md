@@ -790,13 +790,14 @@ Render Free tampoco ejecuta tareas programadas. El paso de préstamos a `overdue
 php artisan test
 ```
 
-**Resultado: 67 pruebas aprobadas (237 aserciones)**, ejecutadas contra TiDB 8.5, el mismo motor que producción. Cubren:
+**Resultado: 68 pruebas aprobadas (240 aserciones)**, ejecutadas contra TiDB 8.5, el mismo motor que producción. Cubren:
 
 - autenticación con Sanctum, permisos por rol y respuestas 401, 403, 404, 409 y 422;
 - CRUD de libros, autores y categorías, y portadas;
 - reglas de préstamo, historial, vencimiento automático, filtros, ordenación y paginación;
 - resumen del dashboard;
 - rutas de la web: ningún enlace de las vistas apunta a la API, el menú de cada rol abre sus módulos, y se puede ver, editar y actualizar una categoría o un autor;
+- listados web con número consecutivo («N.º») en lugar del id interno, que TiDB asigna por bloques (PR #11);
 - eliminaciones en la web: una categoría o un autor con libros, o un libro con préstamos, no se eliminan, y el listado muestra el motivo (PR #10). Antes, la categoría respondía 500.
 
 ### 14.2 Pruebas en producción
