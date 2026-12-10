@@ -32,3 +32,9 @@ yarn-error.log
 /.fleet
 /.zed
 .DS_Store
+
+# Entorno virtual local de Python
+.venv/
+
+# Copia local del proyecto movil
+/LibreAppMovil/

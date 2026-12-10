@@ -14,25 +14,26 @@ return new class extends Migration
         Schema::create('loans', function (Blueprint $table) {
             $table->id();
 
-            // Libro solicitado
+            // Libro solicitado.
             $table->foreignId('book_id')
                 ->constrained('books')
                 ->restrictOnDelete();
 
-            // Usuario que solicita el préstamo
+            // Usuario que solicita el préstamo.
             $table->foreignId('user_id')
                 ->constrained('users')
                 ->restrictOnDelete();
 
-            // Estado del préstamo
+            // Estados permitidos para los préstamos.
             $table->enum('status', [
                 'pending',
                 'active',
                 'returned',
-                'overdue'
+                'overdue',
+                'rejected',
             ])->default('pending');
 
-            // Fechas
+            // Fechas.
             $table->date('loan_date')->nullable();
             $table->date('due_date');
             $table->date('return_date')->nullable();

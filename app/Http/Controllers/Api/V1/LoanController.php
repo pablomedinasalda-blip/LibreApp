@@ -10,12 +10,13 @@ use App\Http\Resources\Api\V1\LoanResource;
 use App\Models\Book;
 use App\Models\Loan;
 use App\Models\LoanEvent;
-use App\Services\LoanEventRecorder;
 use App\Models\User;
+use App\Services\LoanEventRecorder;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoanController extends Controller
@@ -48,7 +49,6 @@ class LoanController extends Controller
 
         $query = Loan::with(['book.category', 'book.author', 'user']);
 
-        // Los lectores solo consultan sus propios prestamos.
         $isAdmin = $request->user()->role === 'admin';
 
         if (!$isAdmin) {
@@ -65,7 +65,6 @@ class LoanController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        // Busqueda por descripcion (notas), libro, ISBN y, para el administrador, usuario.
         if (!empty($filters['search'])) {
             $search = $filters['search'];
 
@@ -134,7 +133,7 @@ class LoanController extends Controller
     }
 
     /**
-     * Crear una solicitud de prestamo.
+     * Crear una solicitud de prestamo con soporte de idempotencia.
      */
     public function store(StoreLoanRequest $request)
     {
@@ -143,12 +142,59 @@ class LoanController extends Controller
         $data = $request->validated();
         $user = $request->user();
 
-        $loan = DB::transaction(function () use ($data, $user) {
+        $idempotencyKey = $request->header('Idempotency-Key');
 
+        // La clave debe ser un UUID generado por el cliente móvil.
+        if (
+            $idempotencyKey !== null
+            && !Str::isUuid($idempotencyKey)
+        ) {
+            return response()->json([
+                'message' => 'The Idempotency-Key header must contain a valid UUID.',
+            ], 422);
+        }
+
+        $result = DB::transaction(function () use (
+            $data,
+            $user,
+            $idempotencyKey
+        ) {
+            // Serializa las solicitudes del mismo usuario.
             User::whereKey($user->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Si ya se procesó esta operación, devolver el préstamo existente.
+            if ($idempotencyKey !== null) {
+                $existingLoan = Loan::where('user_id', $user->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->with(['book.category', 'book.author', 'user'])
+                    ->first();
+
+                if ($existingLoan) {
+                    $sameBook = (int) $existingLoan->book_id
+                        === (int) $data['book_id'];
+
+                    $sameNotes = ($existingLoan->notes ?? null)
+                        === ($data['notes'] ?? null);
+
+                    if (!$sameBook || !$sameNotes) {
+                        return [
+                            'loan' => null,
+                            'created' => false,
+                            'conflict' => true,
+                        ];
+                    }
+
+                    return [
+                        'loan' => $existingLoan,
+                        'created' => false,
+                        'conflict' => false,
+                    ];
+                }
+            }
+
+            // Mantener la regla de máximo tres préstamos activos o vencidos.
             $activeLoans = Loan::where('user_id', $user->id)
                 ->whereIn('status', ['active', 'overdue'])
                 ->count();
@@ -161,6 +207,7 @@ class LoanController extends Controller
                 ]);
             }
 
+            // Bloquear el libro para evitar solicitudes simultáneas inconsistentes.
             $book = Book::whereKey($data['book_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -176,21 +223,42 @@ class LoanController extends Controller
             $loan = Loan::create([
                 'book_id' => $book->id,
                 'user_id' => $user->id,
+                'idempotency_key' => $idempotencyKey,
                 'status' => 'pending',
                 'due_date' => now()->addDays(15)->toDateString(),
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            LoanEventRecorder::record($loan, LoanEvent::CREATED, null, 'pending', $user, 'Solicitud de préstamo creada.');
+            LoanEventRecorder::record(
+                $loan,
+                LoanEvent::CREATED,
+                null,
+                'pending',
+                $user,
+                'Solicitud de préstamo creada.'
+            );
 
-            return $loan;
+            return [
+                'loan' => $loan,
+                'created' => true,
+                'conflict' => false,
+            ];
         });
+
+        if ($result['conflict']) {
+            return response()->json([
+                'message' => 'This Idempotency-Key has already been used with different request data.',
+            ], 409);
+        }
+
+        $loan = $result['loan'];
 
         $loan->load(['book.category', 'book.author', 'user']);
 
+        // Primera creación: 201. Repetición: 200.
         return (new LoanResource($loan))
             ->response()
-            ->setStatusCode(201);
+            ->setStatusCode($result['created'] ? 201 : 200);
     }
 
     /**
@@ -208,8 +276,17 @@ class LoanController extends Controller
 
         DB::transaction(function () use ($request, $loan) {
             $loan->update($request->validated());
-            LoanEventRecorder::record($loan, LoanEvent::UPDATED, 'pending', 'pending', $request->user(), 'Notas de la solicitud actualizadas.');
+
+            LoanEventRecorder::record(
+                $loan,
+                LoanEvent::UPDATED,
+                'pending',
+                'pending',
+                $request->user(),
+                'Notas de la solicitud actualizadas.'
+            );
         });
+
         $loan->load(['book.category', 'book.author', 'user']);
 
         return new LoanResource($loan);
@@ -244,7 +321,6 @@ class LoanController extends Controller
         $actor = $request->user();
 
         DB::transaction(function () use ($loan, $actor) {
-
             $user = User::whereKey($loan->user_id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -287,7 +363,15 @@ class LoanController extends Controller
                 'due_date' => now()->addDays(15)->toDateString(),
             ]);
 
-            LoanEventRecorder::record($lockedLoan, LoanEvent::APPROVED, 'pending', 'active', $actor, 'Solicitud aprobada. Devolución prevista: ' . $lockedLoan->due_date->format('d/m/Y') . '.');
+            LoanEventRecorder::record(
+                $lockedLoan,
+                LoanEvent::APPROVED,
+                'pending',
+                'active',
+                $actor,
+                'Solicitud aprobada. Devolución prevista: '
+                    . $lockedLoan->due_date->format('d/m/Y') . '.'
+            );
         });
 
         $loan->refresh()->load(['book.category', 'book.author', 'user']);
@@ -321,7 +405,14 @@ class LoanController extends Controller
                 ),
             ]);
 
-            LoanEventRecorder::record($lockedLoan, LoanEvent::REJECTED, 'pending', 'rejected', $actor, 'Solicitud rechazada.');
+            LoanEventRecorder::record(
+                $lockedLoan,
+                LoanEvent::REJECTED,
+                'pending',
+                'rejected',
+                $actor,
+                'Solicitud rechazada.'
+            );
         });
 
         $loan->refresh()->load(['book.category', 'book.author', 'user']);
@@ -365,7 +456,14 @@ class LoanController extends Controller
                 'return_date' => now()->toDateString(),
             ]);
 
-            LoanEventRecorder::record($lockedLoan, LoanEvent::RETURNED, $previousStatus, 'returned', $actor, 'Devolución registrada.');
+            LoanEventRecorder::record(
+                $lockedLoan,
+                LoanEvent::RETURNED,
+                $previousStatus,
+                'returned',
+                $actor,
+                'Devolución registrada.'
+            );
 
             $book->increment('copies_available');
         });

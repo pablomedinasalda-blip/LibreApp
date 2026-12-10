@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\LoanController;
 use App\Http\Controllers\Api\V1\SummaryController;
 use App\Http\Controllers\Api\V1\DepartmentController;
+use App\Http\Controllers\Api\V1\LoanReportController;
 
 // Prefijo de nombre propio: sin él, los apiResource sobrescriben los nombres
 // de las rutas web (books.index, categories.index...) y el menú apunta a la API.
@@ -54,6 +55,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // HISTORIAL DE EVENTOS DE UN PRESTAMO
         Route::get('/loans/{loan}/events', [LoanController::class, 'events']);
+
+        Route::get('/reports/loans/excel', [LoanReportController::class, 'excel']);
+        Route::get('/reports/loans/pdf', [LoanReportController::class, 'pdf']);
     });
 
 });
