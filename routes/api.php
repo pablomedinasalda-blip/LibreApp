@@ -12,6 +12,11 @@ use App\Http\Controllers\Api\V1\SummaryController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\LoanReportController;
 
+// API VERSION 2
+Route::prefix('v2')->name('api.v2.')->middleware('auth:sanctum')->group(function () {
+    Route::get('/books', [\App\Http\Controllers\Api\V2\BookController::class, 'index'])
+        ->name('books.index');
+});
 // Prefijo de nombre propio: sin él, los apiResource sobrescriben los nombres
 // de las rutas web (books.index, categories.index...) y el menú apunta a la API.
 Route::prefix('v1')->name('api.v1.')->group(function () {
