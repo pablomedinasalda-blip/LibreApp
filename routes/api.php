@@ -31,6 +31,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // RUTAS PROTEGIDAS CON SANCTUM
     Route::middleware('auth:sanctum')->group(function () {
 
+        // REPORTE DE ERRORES DE LA APLICACION MOVIL
+        Route::post('/mobile-errors', [\App\Http\Controllers\Api\V1\MobileMonitoringController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('mobile-errors.store');
         // SESION Y PERFIL
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
