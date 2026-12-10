@@ -11,11 +11,12 @@ RUN npm run build
 
 
 # Etapa 2: preparar Laravel y Apache
-FROM php:8.2-apache
+FROM php:8.3-apache
 
 RUN apt-get update && apt-get install -y \
-    git unzip zip libicu-dev libzip-dev libonig-dev \
-    && docker-php-ext-install pdo_mysql intl zip mbstring \
+    git unzip zip libicu-dev libzip-dev libonig-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_mysql intl zip mbstring gd \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
