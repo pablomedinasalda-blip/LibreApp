@@ -605,6 +605,40 @@ https://libreapp.website/docs/api.json
 
 En producción, el acceso a la documentación está protegido mediante la autorización `viewApiDocs` para administradores.
 
+### 10.1 API v2
+
+La API v2 está disponible sin modificar ni retirar el contrato v1.
+
+**Direcciones de producción:**
+
+- Base v1: `https://libreapp.website/api/v1`
+- Base v2: `https://libreapp.website/api/v2`
+- Documentación interactiva v1: `https://libreapp.website/docs/api`
+- OpenAPI v1: `https://libreapp.website/docs/api.json`
+- Documentación interactiva v2: `https://libreapp.website/docs/api-v2`
+- OpenAPI v2: `https://libreapp.website/docs/api-v2.json`
+
+La primera operación publicada en v2 es `GET /books` (requiere token Sanctum). Su respuesta utiliza una estructura con `data`, `type`, `id`, `attributes`, `relationships`, `availability` y `meta`, incluyendo la información de autor, categoría, portada, disponibilidad y paginación. Admite búsqueda, categoría, disponibilidad, tamaño de página y ordenación.
+
+La v1 conserva su contrato y sus rutas existentes. Las dos versiones se documentan y prueban de forma independiente en Bruno.
+
+## 10.2 Reportes de préstamos
+
+La API ofrece exportaciones protegidas por Sanctum:
+
+| Método | Endpoint | Resultado |
+|---|---|---|
+| GET | `/api/v1/reports/loans/excel` | Archivo Excel con historial y hoja de resumen |
+| GET | `/api/v1/reports/loans/pdf` | Reporte PDF en formato A4 horizontal |
+
+Los reportes admiten filtros por texto, estado, categoría, libro, usuario (administrador) y rango de fechas. Los lectores solo pueden exportar sus propios préstamos. El campo de fecha puede ser `created_at`, `loan_date`, `due_date` o `return_date`.
+
+## 10.3 Recepción de errores de la aplicación móvil
+
+La ruta `POST /api/v1/mobile-errors` está protegida por Sanctum y limitada por tasa. Recibe eventos permitidos de la aplicación móvil (`http_error`, `network_error`, `timeout` y `unexpected_error`) con metadatos controlados, sin enviar contraseñas ni tokens dentro del cuerpo del evento.
+
+Los eventos se registran mediante los canales configurados para Laravel, Better Stack y Sentry. La aplicación móvil informa errores de red, tiempos de espera y respuestas de servidor 5xx cuando dispone de una sesión autenticada. Los fallos del monitoreo no interrumpen la operación original de la aplicación.
+
 ## 11. Colección de pruebas Bruno
 
 El proyecto incluye solicitudes HTTP organizadas en:
@@ -790,7 +824,7 @@ Render Free tampoco ejecuta tareas programadas. El paso de préstamos a `overdue
 php artisan test
 ```
 
-**Resultado: 68 pruebas aprobadas (240 aserciones)**, ejecutadas contra TiDB 8.5, el mismo motor que producción. Cubren:
+**Resultado actualizado: 83 pruebas aprobadas (342 aserciones)**, ejecutadas contra TiDB 8.5, el mismo motor que producción. Cubren:
 
 - autenticación con Sanctum, permisos por rol y respuestas 401, 403, 404, 409 y 422;
 - CRUD de libros, autores y categorías, y portadas;
